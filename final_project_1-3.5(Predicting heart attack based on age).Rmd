@@ -1,0 +1,320 @@
+
+---
+title: "Predicting Occurrences of a Heart Attack based on Age and Health"
+author: "Sonik Bhandari, Jesse Campbell-Johnston, Oluwatomilayo Faloseyi, Alexa Lundy, and Job Dominic Sobrecaray"
+date: "Last updated on `r Sys.Date()`"
+output:
+  html_document:
+    fig_caption: yes
+    theme: lumen
+    toc: yes
+    toc_depth: 2
+    df_print: kable
+    toc_float:
+      collapsed: no
+---
+
+```{r, include=FALSE}
+# Do not edit this code block/chunk
+knitr::opts_chunk$set(echo = FALSE, message=FALSE, warning = FALSE, fig.width = 16/2.5, fig.height = 9/2.5)
+```
+
+
+```{r}
+# Load all necessary packages here:
+library(ggplot2)
+library(dplyr)
+library(janitor)
+library(moderndive)
+library(readr)
+library(knitr)
+```
+
+```{r}
+# Copy over all your data wrangling code here:
+heart <- read.csv("https://docs.google.com/spreadsheets/d/e/2PACX-1vQ1AJupbTTQWj54xItDzblx6jeREK4zq81Efs5PKeznUlN-v3QvEEpWB5MjflfC0hyIKY_QhGsQiCuj/pub?gid=1404855390&single=true&output=csv") %>% 
+  # clean variable names
+  clean_names()
+
+# using the case function, it uses the variable of age to find which level fits and uses that inside the new variable
+heart <- heart %>%
+  mutate(age_bracket = case_when( 
+          age %in% 29:44 ~ "Young",
+          age %in% 45:60 ~ "Middle",
+          age %in% 61:77 ~ "Old"
+  )
+)
+
+# Creates a new variable that divides the chol and trestbps as outcome variable
+heart <- heart %>%
+  mutate(heart_attack = chol/trestbps)
+
+heart <- heart %>%
+   select(heart_attack, chol, age_bracket, thalach, trestbps)
+```
+
+
+
+***
+
+# 1. Introduction 
+
+Predicting a heart attack can be at times difficult as a heart attack can strike randomly. Some are warned by symptoms either physical or mental problems, that can cause implications that lead to experiencing a heart attack. With one of the leading risk factors of a heart attack is having high cholesterol^[Fryar CD, Chen T-C, Li X. _Prevalence of uncontrolled risk factors for cardiovascular disease: United States, 1999–2010_. NCHS Data Brief, August 2012  _https://www.washingtonpost.com/news/answer-sheet/wp/2017/03/06/what-the-numbers-really-tell-us-about-americas-public-schools/?noredirect=on&utm_term=.d9a5b415678d], this study is to see if we can statistically predict the causes of a heart attack based on cholesterol levels and if we can predict the chances of how likely a patient will encounter a heart attack. 
+
+To understand our study, we will be using a data set from Kaggle about the possibilities of a heart attack and the source of data is from the state of Cleveland, in the Cleveland Clinic Foundation from the UC Irvine Machine learning repository. The data set was donated back in 1988 with all of the patients and credentials removed for safety purposes. Because of this, we do not have an identification variable for this data set.
+
+We created an outcome variable that evaluates the odds of a heart attack, cholesterol which is the numerical explanatory variable, we do not have a categorical variable available either, so instead, we created a new variable that uses the age variable to split them into different age brackets, young, middle, and old aged brackets. There are also variables that we deemed important in this study which are the maximum heart rate and resting blood pressure.
+
+Here is a sample of 5 randomly selected data that will be chosen for this study.
+
+```{r}
+heart %>%
+  sample_n(5)
+```
+
+
+
+***
+
+
+
+# 2. Exploratory data analysis
+
+Our sample size has 303 patients, and each observation is accompanied with complete valid variables. This can helps us to increase the probability of statistical validity, considering that we can fully optimize each patients' variables. The mean of the odds of a heart attack was greatest for old aged patients (n = 79, $\bar{x}$ = 1.9, sd = 0.6), intermediary for middle aged patients (n = 168, $\bar{x}$ = 1.9, sd = 0.4), and lowest for young patients (n = 56, $\bar{x}$ = 1.8, sd = 0.4).
+
+ 
+
+```{r include = F}
+#ma_schools %>% 
+#  summarize(min = min(percent_economically_disadvantaged), 
+#            max = max(percent_economically_disadvantaged), 
+#            mean = mean(percent_economically_disadvantaged), 
+#            sd = sd(percent_economically_disadvantaged))
+```
+
+
+
+***
+
+
+```{r}
+heart %>% 
+  group_by(age_bracket) %>% 
+  summarize(n = n(), 
+            correlation = cor(heart_attack, chol),
+            mean = mean(heart_attack, na.rm = TRUE), 
+            median = median(heart_attack, na.rm = TRUE), 
+            sd = sd(heart_attack, na.rm = TRUE),
+            min = min(heart_attack), 
+            max = max(heart_attack), )
+```
+
+***
+Upon analyzing the distribution of the data set in Figure 1, we noticed that the graph appears to be spread, and also right skewed. There is also an outlier near 5 on the chances of heart attack. Because this stands out from the general distribution of the graph, we must keep this abnormality in mind throughout this study.
+
+```{r, fig.cap = "Figure 1. Average heart attack value of patients", fig.align = "center", fig.width=16/2, fig.height=9/2}
+
+ggplot(heart, aes(x = heart_attack)) +
+  geom_histogram(binwidth = 0.1, color = "white", fill = "steelblue") +
+  labs(x = "  odds of heart attack", y = "no. of patient ")
+```
+
+
+
+Figure 2 is a generated scatter plot showcasing the relationship between the chances of a heart attack and the cholesterol levels. Upon analyzing this scatterplot, we noticed an overall positive trend, indicating that there is a positive relationship between our outcome variable and numerical variable. As the cholesterol levels increase, so do the chances of a heart attack.  Our correlation coefficient is 0.79, confirming that there is indeed a strong positive correlation. There is also an outlier located past 550 on the x axis, and 5 on the y axis, which has high leverage and low influence.
+
+```{r include = F}
+heart %>%  
+  summarize(cor(heart_attack, chol))
+```
+
+```{r, fig.cap = "Figure 2. Relationship between the average chance of a heart attack and the cholesterol levels", fig.align = "center", fig.width=16/2, fig.height=9/2}
+
+ggplot(heart, aes(x = chol, y = heart_attack))+
+  geom_point(pch = 20, cex = 5) +
+  geom_smooth(method = "lm", se = FALSE ) +
+  labs(y = "odds of heart attack", 
+       x = "cholesterol (mg/dl)")
+
+
+```
+
+
+
+
+
+Upon generating the boxplot and analyzing the distribution of the data set in Figure 3, it appears that the odds of a heart attack appear to be greatest for the old age bracket, and the lowest for the young age bracket. Although the young age bracket does not have outliers, the two other age brackets do contain outliers. The old age bracket has a specific outlier that is near 5 on the chances of a heart attack, while the middle age bracket has two outliers closer to the whiskers of that specific boxplot.
+
+```{r, fig.cap = "Figure 3. The relationship between the chances of a heart attack and age bracket", fig.align = "center", fig.width=16/2, fig.height=9/2}
+
+ggplot(heart, aes(x = age_bracket , y = heart_attack , fill = age_bracket )) +
+  geom_boxplot() +
+  labs(y = "odds of heart attack ", x = " age bracket")
+
+```
+
+
+
+
+Lastly, for Figure 4, a colored scatterplot was generated so that we could compare each of the variables. Looking at each age bracket, we observe that there is a positive relationship between all of them, showing the relationship between cholesterol levels and the odds of a heart attack. Both the young and middle age bracket have regression lines that are parallel, and the old age bracket has a longer regression line that extends further outwards toward the outlier.
+```{r, fig.cap = "Figure 4. Relationship between the odds of a heart attack, cholesterol (mg/dl), and age bracket of patients", fig.align = "center", fig.width=16/2, fig.height=9/2}
+
+ggplot(heart, aes(x = chol, y = heart_attack, color = age_bracket))+
+  geom_point(pch=20,cex=5) +
+  geom_smooth(method = "lm", se = FALSE ) +
+  labs(y = "odds of heart attack", x = "cholesterol (mg/dl)")
+
+```
+
+
+
+***
+
+
+
+# 3. Multiple linear regression
+
+## 3.1 Methods
+
+The components of our multiple linear regression model are the following:
+
+* Outcome variable $y$ = Odds of heart attack
+* Numerical explanatory variable $x_1$ = Number of Cholesterol in mg/dl
+* Categorical explanatory variable $x_2$ = Adult Age Bracket
+
+
+## 3.2 Model Results
+
+***
+
+
+Table 2. Regression table of parallel slopes model of chance of heart attack, as a function of percentage of cholesterol and age bracket:
+ 
+```{r}
+heart_model <- lm(heart_attack ~ chol + age_bracket, data = heart)
+get_regression_table(heart_model)
+```
+
+***
+
+## 3.3 Interpreting the regression table
+
+The regression equation for chances of a heart attack is the following:
+
+$$
+\begin{aligned}\widehat {chance} =& b_{0} + b_{chol} \cdot chol + b_{Old} \cdot 1_{is\ Old}(x_2) + b_{Young} \cdot 1_{is\ Young}(x_2) \\
+ =& 0.078 +   0.007 \cdot chol  -0.070	 \cdot 1_{is\ Old}(x_2) + 0.083 \cdot 1_{is\ Young}(x_2)
+\end{aligned} 
+$$
+
+
+* The intercept ($b_0$ = 0.078) represents the outcome variable when 0% of patients have a higher amount of cholesterol.
+
+* The slope's estimate of cholesterol level($b_{chol}$ = 0.007) can change depending on the percentage's occurrence based on age and health. According to this estimate, there is an associated change of 0.007 for every 1% point increase in cholesterol level. The estimate for the slope increases by 0.007 when the age bracket is young, while for middle age bracket it increases by 0.070. Lastly, for the old age bracket, there is a 0.83 increase. This affects the outcome variable, because as the cholesterol level increases, so does the chances of  experiencing a heart attack.
+
+* The Old adult age bracket estimate ($b_{Old}$ = -0.070) and the Young adult age bracket estimate ($b_{Young}$ = 0.083) are the offsets in the intercept. Essentially, on average, the old adult age bracket has a 0.070 lower chance of experiencing a heart attack than the middle adult age bracket, and the young adult age bracket has a 0.083 higher chance of experiencing a heart attack than the middle age bracket.
+
+
+Thus the three regression lines have equations:
+
+$$
+\begin{aligned}
+\text{Young adult age bracket (in blue)}: \widehat {chance} =& 0.161 + 0.007 \cdot chol \\
+\text{Middle adult age bracket (in red)}: \widehat {chance} =& 0.078 + 0.007 \cdot chol\\
+\text{Old adult age bracket (in green)}: \widehat {chance} =& 0.008 + 0.007 \cdot chol\\
+\end{aligned} 
+$$
+
+
+## 3.4 Inference for multiple regression
+
+If We use the output of our regression table, we will be able to test two different null hypotheses. Our first null hypothesis is that there is no relationship between cholesterol levels and the odds of having a heart attack.
+$$
+\begin{aligned}
+\ H0:β_{chol}=0 \\
+\text{vs           }    HA:β_{chol}≠0\\
+\end{aligned} 
+$$
+With the relationship of the estimate of cholesterol levels being positive, we can see that there is a positive relationship between the cholesterol levels and the odds of having a heart attack. We can also base more information from the table that,
+
+* The confidence intervals of cholesterol levels $b_{chol}$(0.007, 0.008) where both are in the same positive range, and 
+* since p-value p<0.000 seems to be small, We can reject the null hypothesis as our $b_{chol}$ ≠ 0 which is also bigger than the p-value.
+
+For the second null hypotheses, we will test the relationships of the differences of intercepts in age brackets, Old and Young age brackets are zero.
+
+$$
+\begin{aligned}
+\ H0:β_{Old}=0 \\
+\text{vs           }    HA:β_{Old}≠0\\
+\end{aligned} 
+$$
+and
+$$
+\begin{aligned}
+\ H0:β_{Young}=0 \\
+\text{vs           }    HA:β_{Young}≠0\\
+\end{aligned} 
+$$
+We can say that does the old aged brackets have an equal intercept with young aged bracket or not? We can also ask the question, is there a difference of intercepts between old and young aged brackets or are they the same region. Our data shows that the intercept of the old age bracket is $b_{Old}$=(-0.070) and the young age bracket is $b_{Young}$=(0.083), where it is true that there is a difference in intercepts as each of the intercepts have different signs. We have observed in the table that,
+
+* the 95% confidence intervals of the intercepts are $b_{Old}$=(-0.136,-0.004) $b_{Young}$=(0.008, 0.158). the old age bracket intercept has a lower confidence interval than the young age bracket intercept where both do not overlap to zero, so we reject the null hypothesis. 
+* We can also test this by using p-value($b_{Old}$=0.038, $b_{Young}$=0.031) where the p-value is less than the confidence intervals, so we reject the null hypothesis.
+
+With testing the hypotheses, we can concur that all hypothesis have rejected the null and that the intercept is not equal to zero. So all intercepts are equal.
+
+
+
+## 3.5 Residual Analysis
+```{r, fig.cap = "Figure 5. The histogram of residuals for statistical model", fig.align = "center", fig.width=16/2, fig.height=9/2}
+ggplot(heart, aes(x = heart_model$residuals)) +
+  geom_histogram(binwidth = 0.1, color = "white", fill = "steelblue") +
+  labs(x = "Residuals")
+```
+
+```{r, fig.cap = "Figure 6. The Scatterplots of residuals against the numeric explanatory variable (cholesterol)", fig.align = "center", fig.width=16/2, fig.height=9/2}
+ggplot(heart, aes(x = chol, y = heart_model$residuals))+
+  geom_point(pch = 20, cex = 3.5) +
+  geom_smooth(method = "lm", se = FALSE ) +
+  labs(y = "Residuals", 
+       x = "cholesterol (mg/dl)")
+
+```
+
+```{r, fig.cap = "Figure 7. The Scatterplots of residuals against the fitted values", fig.align = "center", fig.width=16/2, fig.height=9/2}
+fit <- fitted(heart_model)
+
+ggplot(heart, aes(x = fit, y = heart_model$residuals))+
+  geom_point(pch = 20, cex = 3.5) +
+  geom_smooth(method = "lm", se = FALSE ) +
+  labs(y = "Residuals", 
+       x = "Fitted Values")
+```
+
+```{r, fig.cap = "Figure 8. The boxplot of residuals of each age bracket", fig.align = "center", fig.width=16/2, fig.height=9/2}
+ggplot(heart, aes(x = age_bracket , y = heart_model$residuals , fill = age_bracket )) +
+  geom_boxplot() +
+  labs(y = "Residuals", x = " age bracket")
+  
+```
+
+In figure 5, we can see that the histogram is normally distributed, in figure 6, there is an outlier in the top left in the region about more than 550 mg/dl of cholesterol, other than that there is nothing unusual with the graph. It’s also identical to figure 7, an outlier in the top left somewhere in the 4.5 fitted values, and no patterns to write about. in figure 8, there are outliers present in each age bracket, where the larger the bracket size, the more outliers are present in the bracket, and an even higher outlier in the old age bracket. We can conclude that any assumptions for inference in multiple linear regression have been reached. 
+
+***
+# 4. Discussion 
+
+## 4.1 Conclusions
+
+
+## 4.2 Limitations
+
+
+## 4.3 Further questions
+
+
+
+
+
+***
+
+
+# 5. Citations and References {-}
